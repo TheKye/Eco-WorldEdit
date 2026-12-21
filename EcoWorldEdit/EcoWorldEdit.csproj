@@ -4,7 +4,7 @@
 		<RootNamespace>Eco.Mods.WorldEdit</RootNamespace>
 		<AssemblyName>EcoWorldEdit</AssemblyName>
 		<PackageId>EcoWorldEdit</PackageId>
-		<Version>3.0.5</Version>
+		<Version>3.0.6</Version>
 		<Product>EcoWorldEdit</Product>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageProjectUrl>https://mod.io/g/eco/m/ecoworldedit</PackageProjectUrl>
@@ -23,7 +23,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Eco.ReferenceAssemblies" Version="0.14.3-beta-release-1129" />
+		<PackageReference Include="Eco.ReferenceAssemblies" Version="0.14.3.2-beta-release-1136" />
 	</ItemGroup>
 
 	<ItemGroup>
