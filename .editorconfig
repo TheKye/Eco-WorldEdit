@@ -1,6 +1,12 @@
 # Remove the line below if you want to inherit .editorconfig settings from higher directories
 root = true
 
+# Default text-file format
+[*]
+end_of_line = lf
+insert_final_newline = true
+charset = utf-8
+
 # C# files
 [*.cs]
 
@@ -15,6 +21,8 @@ tab_width = 4
 end_of_line = lf
 insert_final_newline = true
 charset = utf-8
+
+trim_trailing_whitespace = true
 
 #### .NET Code Actions ####
 
