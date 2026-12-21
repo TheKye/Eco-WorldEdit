@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.cs" Link="Production/BlockManager.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.Batch.cs" Link="Production/BlockManager.Batch.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.Capture.cs" Link="Production/BlockManager.Capture.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.Restore.cs" Link="Production/BlockManager.Restore.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/WorldObjectPositionIndex.cs" Link="Production/WorldObjectPositionIndex.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockCaptureContext.cs" Link="Production/BlockCaptureContext.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockRestoreContext.cs" Link="Production/BlockRestoreContext.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Commands/CommandChangeSet.cs" Link="Production/CommandChangeSet.cs" />
+  </ItemGroup>
+</Project>

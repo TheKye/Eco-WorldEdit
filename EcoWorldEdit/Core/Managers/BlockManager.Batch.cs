@@ -46,7 +46,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 				}
 
 				Block existingBlock = World.GetBlock(change.Position);
-				bool replaceDirectly = CanReplaceDirectly(existingBlock, change.Position);
+				bool replaceDirectly = this.CanReplaceDirectly(existingBlock, change.Position, ct);
 				BlockItem? newItem = BlockItem.FirstCreatingItem(change.BlockType);
 				int pendingPaidDelta = newItem is not null && newItem.IsPaidItem() ? paidItemDeltas.GetOr(newItem.Type, 0) : 0;
 				Result canCreate = StrangeItemProtection.CanCreateBlock(this._userSession.User, change.BlockType, pendingPaidDelta + 1);
@@ -123,7 +123,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			return true;
 		}
 
-		private static bool CanReplaceDirectly(Block block, Vector3i position) => block is not WorldObjectManyBlock and not WorldObjectBlock and not PlantBlock and not TreeBlock and not IWaterBlock && !BlockContainerManager.Obj.IsBlockContained(position);
+		private bool CanReplaceDirectly(Block block, Vector3i position, CancellationToken ct) => block is not WorldObjectManyBlock and not WorldObjectBlock and not PlantBlock and not TreeBlock and not IWaterBlock && !BlockContainerManager.Obj.IsBlockContained(position) && !this.FindWorldObjectsAt(position, ct).Any();
 
 		private readonly record struct PendingBlockChange(Type BlockType, Vector3i Position, string? Color);
 		private readonly record struct BlockAccountingChange(PendingBlockChange Change, Block? ReplacedOrdinaryBlock, bool ClearRetainedColor);

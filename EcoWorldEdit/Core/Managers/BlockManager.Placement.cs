@@ -41,10 +41,13 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 					// The anchor may be fractional, but it must still remain inside the vertical world bounds.
 					range = Include(range, (int)MathF.Floor(block.LocalPosition.Y));
 					Vector3i occupancyOrigin = block.LocalPosition.XYZi();
-					foreach (BlockOccupancy occupancy in WorldObject.GetOccupancy(objectData.WorldObjectType))
+					range = Include(range, occupancyOrigin.Y);
+					List<BlockOccupancy> occupancies = WorldObject.GetOccupancy(objectData.WorldObjectType);
+					bool hasBlockOccupancy = occupancies.Any(occupancy => occupancy.BlockType is not null);
+					foreach (BlockOccupancy occupancy in occupancies)
 					{
 						ct.ThrowIfCancellationRequested();
-						if (occupancy.BlockType is null) continue;
+						if (hasBlockOccupancy && occupancy.BlockType is null) continue;
 						Vector3i occupiedPosition = occupancyOrigin + objectData.Rotation.RotateVector(occupancy.Offset).XYZi();
 						range = Include(range, occupiedPosition.Y);
 					}

@@ -24,6 +24,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 		private readonly UserSession _userSession;
 		private readonly CommandChangeSet _changes;
 		private readonly BlockCaptureContext _undoCaptureContext = new();
+		private WorldObjectPositionIndex? _worldObjectPositions;
 
 		public BlockManager(UserSession userSession, CommandChangeSet changes)
 		{
@@ -89,7 +90,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			return true;
 		}
 
-		private bool ClearPosition(Vector3i position, bool deleteBlock, WorldObject? protectedObject = null, CancellationToken cancellationToken = default)
+		private bool ClearPosition(Vector3i position, bool deleteBlock, WorldObject? protectedObject = null, CancellationToken cancellationToken = default, IReadOnlySet<WorldObject>? protectedObjects = null)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 			if (!WorldHeight.IsValid(position.Y)) return false;
@@ -98,20 +99,24 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 				Logging.Warning($"Skipped clearing position {position}: position is impenetrable.");
 				return false;
 			}
+			bool destroyed = false;
+			foreach (WorldObject worldObject in this.FindWorldObjectsAt(position, cancellationToken).ToArray())
+			{
+				cancellationToken.ThrowIfCancellationRequested();
+				if (ReferenceEquals(worldObject, protectedObject) || protectedObjects?.Contains(worldObject) == true) continue;
+				destroyed |= this.DestroyWorldObject(worldObject, position, cancellationToken);
+			}
+			// Destroying a container can change the block at this position.
 			Block block = World.GetBlock(position);
-			if (block is EmptyBlock) return false;
+			if (block is EmptyBlock) return destroyed;
 
 			if (block is WorldObjectManyBlock manyBlock)
 			{
-				bool destroyed = false;
-				List<WorldObject> objectsToDestroy = manyBlock.Objects.Where(x => !ReferenceEquals(x, protectedObject) && !IsIgnoredWorldObject(x)).ToList();
+				List<WorldObject> objectsToDestroy = manyBlock.Objects.Where(x => !ReferenceEquals(x, protectedObject) && protectedObjects?.Contains(x) != true && !IsIgnoredWorldObject(x)).ToList();
 				foreach (WorldObject worldObject in objectsToDestroy)
 				{
-					Item creatingItem = WorldObjectItem.GetCreatingItemTemplateFromType(worldObject.GetType());
-					if (!worldObject.Destroy()) continue;
-					this._changes.RegisterChangedBlock(position);
-					StrangeItemProtection.DecrementUsedItem(this._userSession.User, creatingItem);
-					destroyed = true;
+					cancellationToken.ThrowIfCancellationRequested();
+					destroyed |= this.DestroyWorldObject(worldObject, position, cancellationToken);
 				}
 				return destroyed;
 			}
@@ -119,33 +124,22 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			if (block is WorldObjectBlock worldObjectBlock)
 			{
 				WorldObject worldObject = worldObjectBlock.WorldObjectHandle.Object;
-				if (ReferenceEquals(worldObject, protectedObject) || IsIgnoredWorldObject(worldObject)) return false;
-				Item creatingItem = WorldObjectItem.GetCreatingItemTemplateFromType(worldObject.GetType());
-				if (!worldObject.Destroy()) return false;
-				this._changes.RegisterChangedBlock(position);
-				StrangeItemProtection.DecrementUsedItem(this._userSession.User, creatingItem);
-				return true;
+				if (ReferenceEquals(worldObject, protectedObject) || protectedObjects?.Contains(worldObject) == true || IsIgnoredWorldObject(worldObject)) return destroyed;
+				return this.DestroyWorldObject(worldObject, position, cancellationToken) || destroyed;
 			}
+
+			if (!deleteBlock) return destroyed;
 
 			if (BlockUtils.IsPlantBlock(block))
 			{
 				Plant? plant = EcoSim.PlantSim.GetPlant(position);
-				if (plant is null) return false;
+				if (plant is null) return destroyed;
 				EcoSim.PlantSim.DestroyPlant(plant, DeathType.DivineIntervention, true);
 				this._changes.RegisterChangedBlock(position);
 				return true;
 			}
 
-			if (BlockContainerManager.Obj.IsBlockContained(position))
-			{
-				WorldObject? contained = this.FindWorldObjectsAt(position, cancellationToken).FirstOrDefault(x => !ReferenceEquals(x, protectedObject));
-				if (contained is null) return false;
-				Item creatingItem = WorldObjectItem.GetCreatingItemTemplateFromType(contained.GetType());
-				if (!contained.Destroy()) return false;
-				this._changes.RegisterChangedBlock(position);
-				StrangeItemProtection.DecrementUsedItem(this._userSession.User, creatingItem);
-				return true;
-			}
+			if (BlockContainerManager.Obj.IsBlockContained(position)) return destroyed;
 
 			if (block is IWaterBlock)
 			{
@@ -154,7 +148,6 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 				return true;
 			}
 
-			if (!deleteBlock) return false;
 			World.DeleteBlock(position);
 			this._changes.RegisterChangedBlock(position);
 			StrangeItemProtection.DecrementUsed(this._userSession.User, block);
@@ -170,11 +163,36 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 
 		private IEnumerable<WorldObject> FindWorldObjectsAt(Vector3i position, CancellationToken ct = default)
 		{
-			foreach (WorldObject worldObject in ServiceHolder<IWorldObjectManager>.Obj.All)
+			this._worldObjectPositions ??= new(ServiceHolder<IWorldObjectManager>.Obj.All, ct);
+			return this._worldObjectPositions.Find(position, ct);
+		}
+
+		private bool DestroyWorldObject(WorldObject worldObject, Vector3i position, CancellationToken ct)
+		{
+			bool destroyed = false;
+			// Eco detaches children when their parent is destroyed. Remove them first,
+			// after CaptureWorldObject has preserved the hierarchy in the snapshot.
+			foreach (WorldObject attached in worldObject.AllAttachedRecursiveAndSelf().Reverse().ToArray())
 			{
 				ct.ThrowIfCancellationRequested();
-				if (!IsIgnoredWorldObject(worldObject) && worldObject.WorldOccupancy.Contains(position)) yield return worldObject;
+				if (attached.IsDestroyed || IsIgnoredWorldObject(attached)) continue;
+				Item? creatingItem = WorldObjectItem.GetCreatingItemTemplateFromType(attached.GetType());
+				try { attached.Destroy(); }
+				finally
+				{
+					// Preserve recovery even if Eco throws after removing the object.
+					if (attached.IsDestroyed)
+					{
+						this._worldObjectPositions?.Remove(attached);
+						this._changes.RegisterChangedBlock(position);
+						destroyed = true;
+						if (creatingItem is not null) StrangeItemProtection.DecrementUsedItem(this._userSession.User, creatingItem);
+					}
+				}
+				// Eco's return value describes whether the object was already destroyed.
+				if (!attached.IsDestroyed) throw new WorldEditCommandException($"Unable to destroy WorldObject {attached.GetType()} at {position}.");
 			}
+			return destroyed;
 		}
 
 		private static bool IsIgnoredWorldObject(WorldObject? worldObject) => worldObject is WorldEditHighlightingObject;

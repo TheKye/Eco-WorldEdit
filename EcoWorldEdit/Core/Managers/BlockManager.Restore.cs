@@ -35,6 +35,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			}
 
 			BlockRestoreContext context = new(snapshot, ct);
+			context.PreserveIndependentPositions(snapshot, origin, false, ct);
 
 			// Restore blocks
 			foreach (WorldEditBlock block in snapshot)
@@ -71,6 +72,8 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			foreach (WorldEditBlock worldObject in worldObjects) { ct.ThrowIfCancellationRequested(); ValidateRestore(worldObject, origin, InternalRestoreKind.WorldObject); }
 
 			BlockRestoreContext context = new(worldObjects, ct) { SkipEmpty = skipEmptyBlocks };
+			context.PreserveIndependentPositions(blocks, origin, skipEmptyBlocks, ct);
+			context.PreserveIndependentPositions(plants, origin, skipEmptyBlocks, ct);
 
 			this.Restore(blocks, origin, context, ct);
 			this.Restore(plants, origin, context, ct);
@@ -176,7 +179,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 				if (canCreate.Failed) throw new WorldEditCommandException(canCreate.Message.Trim());
 
 				Vector3 position = origin + block.LocalPosition;
-				this.ClearWorldObjectPlace(objectData.WorldObjectType, position, objectData.Rotation, parent, ct);
+				this.ClearWorldObjectPlace(objectData.WorldObjectType, position, objectData.Rotation, parent, context, ct);
 				ct.ThrowIfCancellationRequested();
 				WorldObject? worldObject = WorldObjectManager.ForceAdd(
 					objectData.WorldObjectType,
@@ -188,6 +191,9 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 
 				if (worldObject is null) throw new WorldEditCommandException($"Unable to create WorldObject {objectData.WorldObjectType} at {position}.");
 				this._changes.RegisterChangedBlock(position);
+				context.RegisterPlacedObject(worldObject);
+				this._undoCaptureContext.Ignore(worldObject);
+				this._worldObjectPositions?.Add(worldObject, ct);
 				StrangeItemProtection.IncrementUsedItem(this._userSession.User, creatingItem);
 				if (!string.IsNullOrEmpty(objectData.Name)) worldObject.SetName(objectData.Name);
 				this.RestoreComponents(worldObject, objectData.Components, ct);
@@ -286,26 +292,34 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			return matchingName;
 		}
 
-		private void ClearWorldObjectPlace(Type worldObjectType, Vector3 position, EcoQuaternion rotation, WorldObject? protectedParent, CancellationToken ct)
+		private void ClearWorldObjectPlace(Type worldObjectType, Vector3 position, EcoQuaternion rotation, WorldObject? protectedParent, BlockRestoreContext context, CancellationToken ct)
 		{
 			List<BlockOccupancy> occupancies = WorldObject.GetOccupancy(worldObjectType);
 			Vector3i occupancyOrigin = OccupancyUtils.PickOriginCell(worldObjectType, position, rotation, occupancies);
 			List<Vector3i> worldPositions = OccupancyUtils.ToWorldPositions(occupancyOrigin, occupancies, rotation);
 			List<Vector3i> occupiedPositions = new(worldPositions.Count);
+			bool hasBlockOccupancy = occupancies.Any(occupancy => occupancy.BlockType is not null);
 			for (int i = 0; i < occupancies.Count; i++)
 			{
 				ct.ThrowIfCancellationRequested();
-				if (occupancies[i].BlockType is null) continue;
+				if (hasBlockOccupancy && occupancies[i].BlockType is null) continue;
 				Vector3i occupiedPosition = worldPositions[i];
 				if (!WorldHeight.IsValid(occupiedPosition.Y)) throw new WorldEditCommandException($"Cannot restore WorldObject {worldObjectType}: occupied height {occupiedPosition.Y} is outside world height {WorldHeight.Min}..{WorldHeight.Max}.");
 				occupiedPositions.Add(occupiedPosition);
+			}
+			if (occupiedPositions.Count == 0)
+			{
+				if (!WorldHeight.IsValid(occupancyOrigin.Y)) throw new WorldEditCommandException($"Cannot restore WorldObject {worldObjectType}: height {occupancyOrigin.Y} is outside the world.");
+				occupiedPositions.Add(occupancyOrigin);
 			}
 
 			foreach (Vector3i occupiedPosition in occupiedPositions)
 			{
 				ct.ThrowIfCancellationRequested();
 				this.CaptureChange(occupiedPosition, ct);
-				this.ClearPosition(occupiedPosition, true, protectedParent, ct);
+				// Cells explicitly represented by the snapshot are independent terrain/plants,
+				// not disposable occupancy for the object being restored over them.
+				this.ClearPosition(occupiedPosition, hasBlockOccupancy && !context.IsIndependentPosition(occupiedPosition), protectedParent, ct, context.PlacedObjects);
 			}
 		}
 

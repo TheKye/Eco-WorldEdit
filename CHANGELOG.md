@@ -1,6 +1,22 @@
 # Changelog
 
-## [3.0.4] - Unreleased
+## [3.0.6] - 2026-12-21
+
+### Changed
+
+- Updated the required Eco reference assemblies to 0.14.3.2 beta release-1136.
+
+### Fixed
+
+- Fixed capture and removal of world objects without occupancy blocks, such as elevators, so undo and redo handle them correctly.
+
+## [3.0.5] - 2026-12-16
+
+### Changed
+
+- Updated the required Eco reference assemblies to 0.14.3 beta release-1129.
+
+## [3.0.4] - 2026-09-12
 
 ### Added
 

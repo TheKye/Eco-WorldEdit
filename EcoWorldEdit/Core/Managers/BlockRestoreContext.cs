@@ -1,16 +1,36 @@
+using System.Numerics;
 using Eco.Gameplay.Objects;
 using Eco.Mods.WorldEdit.Model;
 using Eco.Mods.WorldEdit.Model.BlockData;
 using Eco.Mods.WorldEdit.Utils.Exceptions;
+using Eco.Shared.Math;
 
 namespace Eco.Mods.WorldEdit.Core.Managers
 {
+	using World = Eco.World.World;
+
 	/// <summary>State shared by all block restores that belong to one operation.</summary>
 	internal sealed class BlockRestoreContext
 	{
 		private readonly Dictionary<Guid, WorldEditBlock> _objectBlocks = new();
 		private readonly Dictionary<Guid, WorldObject> _restoredObjects = new();
 		private readonly HashSet<Guid> _restoringObjects = new();
+		private readonly HashSet<WorldObject> _placedObjects = new(ReferenceEqualityComparer.Instance);
+		private readonly HashSet<Vector3i> _independentPositions = new();
+		public IReadOnlySet<WorldObject> PlacedObjects => this._placedObjects;
+		public void RegisterPlacedObject(WorldObject worldObject) => this._placedObjects.Add(worldObject);
+
+		public void PreserveIndependentPositions(IReadOnlyList<WorldEditBlock> blocks, Vector3 origin, bool skipEmpty, CancellationToken ct)
+		{
+			foreach (WorldEditBlock block in blocks)
+			{
+				ct.ThrowIfCancellationRequested();
+				if (block.IsWorldObjectInternally() || skipEmpty && block.IsEmptyBlock()) continue;
+				this._independentPositions.Add(World.GetWrappedWorldPosition((origin + block.LocalPosition).XYZi()));
+			}
+		}
+
+		public bool IsIndependentPosition(Vector3i position) => this._independentPositions.Contains(World.GetWrappedWorldPosition(position));
 
 		public bool SkipEmpty { get; init; }
 

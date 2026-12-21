@@ -29,6 +29,12 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			if (!WorldHeight.IsValid(worldPosition.Y)) throw new WorldEditCommandException($"Cannot capture position {worldPosition}: height is outside world height {WorldHeight.Min}..{WorldHeight.Max}.");
 
 			List<WorldEditBlock> captured = new();
+			bool capturedContainer = false;
+			foreach (WorldObject worldObject in this.FindWorldObjectsAt(worldPosition, ct))
+			{
+				bool capturedObject = this.CaptureWorldObject(worldObject, origin, context, captured, ct);
+				capturedContainer |= capturedObject && worldObject.HasComponent<WorldStockpileComponent>() && BlockContainerManager.Obj.IsBlockContained(worldPosition);
+			}
 			Block block = World.GetBlock(worldPosition);
 
 			if (block is WorldObjectManyBlock manyBlock)
@@ -49,6 +55,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 
 			if (BlockUtils.IsPlantBlock(block))
 			{
+				if (!context.TryCaptureBlock(worldPosition)) return captured;
 				Plant? plant = EcoSim.PlantSim.GetPlant(worldPosition);
 				if (plant is not null)
 				{
@@ -60,17 +67,11 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 				return captured;
 			}
 
-			if (BlockContainerManager.Obj.IsBlockContained(worldPosition))
-			{
-				foreach (WorldObject worldObject in this.FindWorldObjectsAt(worldPosition, ct))
-				{
-					ct.ThrowIfCancellationRequested();
-					this.CaptureWorldObject(worldObject, origin, context, captured, ct);
-				}
-				if (captured.Count > 0) return captured;
-			}
+			// Container contents are restored by their inventory. A blockless object,
+			// however, must be captured alongside the independent block underneath it.
+			if (capturedContainer) return captured;
 
-			captured.Add(new WorldEditBlock(block.GetType(), (Vector3)worldPosition - origin, null, GetBlockColor(worldPosition)));
+			if (context.TryCaptureBlock(worldPosition)) captured.Add(new WorldEditBlock(block.GetType(), (Vector3)worldPosition - origin, null, GetBlockColor(worldPosition)));
 			return captured;
 		}
 
@@ -98,7 +99,33 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			WorldObjectBlockData objectData = new(worldObject.GetType(), worldObject.Rotation, objectId, parentId, worldObject.Name, this.CaptureComponents(worldObject, ct));
 
 			captured.Add(new WorldEditBlock(typeof(WorldObjectBlock), worldObject.Position - origin, objectData, null));
+			if (!worldObject.PlacesBlocks || worldObject.AttachedTo.IsSet || worldObject.WorldOccupancy is not { Count: > 0 }) this.CaptureIndependentBlocks(worldObject, origin, context, captured, ct);
+			foreach (WorldObject attached in worldObject.AllAttachedRecursiveAndSelf())
+			{
+				if (!ReferenceEquals(attached, worldObject)) this.CaptureWorldObject(attached, origin, context, captured, ct);
+			}
 			return true;
+		}
+
+		private void CaptureIndependentBlocks(WorldObject worldObject, Vector3 origin, BlockCaptureContext context, List<WorldEditBlock> captured, CancellationToken ct)
+		{
+			// Selecting any part captures the whole object. Preserve terrain/plants
+			// under its whole footprint too, so restoring it cannot erase uncaptured cells.
+			IEnumerable<Vector3i> positions = worldObject.WorldOccupancy is { Count: > 0 } occupancy ? occupancy : [worldObject.Position3i];
+			foreach (Vector3i position in positions)
+			{
+				ct.ThrowIfCancellationRequested();
+				if (!WorldHeight.IsValid(position.Y)) continue;
+				Block block = World.GetBlock(position);
+				if (block is WorldObjectBlock or WorldObjectManyBlock || BlockContainerManager.Obj.IsBlockContained(position)) continue;
+				if (!context.TryCaptureBlock(position)) continue;
+				if (BlockUtils.IsPlantBlock(block))
+				{
+					if (EcoSim.PlantSim.GetPlant(position) is { } plant) this.CapturePlant(block.GetType(), plant, origin, captured);
+					else captured.Add(new WorldEditBlock(typeof(EmptyBlock), (Vector3)position - origin, null, null));
+				}
+				else captured.Add(new WorldEditBlock(block.GetType(), (Vector3)position - origin, null, GetBlockColor(position)));
+			}
 		}
 
 		private List<IWorldObjectComponentData> CaptureComponents(WorldObject worldObject, CancellationToken ct)
