@@ -71,7 +71,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			// however, must be captured alongside the independent block underneath it.
 			if (capturedContainer) return captured;
 
-			if (context.TryCaptureBlock(worldPosition)) captured.Add(new WorldEditBlock(block.GetType(), (Vector3)worldPosition - origin, null, GetBlockColor(worldPosition)));
+			if (context.TryCaptureBlock(worldPosition)) captured.Add(new WorldEditBlock(block.GetType(), (Vector3)worldPosition - origin, null, GetBlockPaint(block, worldPosition)));
 			return captured;
 		}
 
@@ -124,7 +124,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 					if (EcoSim.PlantSim.GetPlant(position) is { } plant) this.CapturePlant(block.GetType(), plant, origin, captured);
 					else captured.Add(new WorldEditBlock(typeof(EmptyBlock), (Vector3)position - origin, null, null));
 				}
-				else captured.Add(new WorldEditBlock(block.GetType(), (Vector3)position - origin, null, GetBlockColor(position)));
+				else captured.Add(new WorldEditBlock(block.GetType(), (Vector3)position - origin, null, GetBlockPaint(block, position)));
 			}
 		}
 
@@ -164,6 +164,10 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			captured.Add(new WorldEditBlock(blockType, plant.Position - origin, plantData, null));
 		}
 
-		private static string? GetBlockColor(Vector3i position) => BlockColorManager.Obj.TryGetColorData(position, out ByteColor color) ? color.HexRGBA : null;
+		private static IReadOnlyList<BlockPaintLayer>? GetBlockPaint(Block block, Vector3i position)
+		{
+			if (block is not IColoredBlock || !BlockColorManager.Obj.IsPainted(position)) return null;
+			return BlockPaint.Capture(BlockColorManager.Obj.GetPaint(position));
+		}
 	}
 }

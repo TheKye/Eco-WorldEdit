@@ -6,6 +6,7 @@ using Eco.Gameplay.Plants;
 using Eco.Gameplay.Systems.EcoMarketplace;
 using Eco.Mods.WorldEdit.Utils.Eco;
 using Eco.Shared.Math;
+using Eco.Shared.Painting;
 using Eco.Shared.Utils;
 using Eco.World.Blocks;
 using Eco.World.Color;
@@ -57,11 +58,11 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 				}
 
 				Block? replacedOrdinaryBlock = null;
-				bool clearRetainedColor = false;
+				bool clearRetainedPaint = false;
 				if (replaceDirectly)
 				{
 					replacedOrdinaryBlock = existingBlock is EmptyBlock ? null : existingBlock;
-					clearRetainedColor = string.IsNullOrEmpty(change.Color) && existingBlock.GetType() == change.BlockType && BlockColorManager.Obj.TryGetColorData(change.Position, out _);
+					clearRetainedPaint = change.Paint is null && existingBlock.GetType() == change.BlockType && BlockColorManager.Obj.IsPainted(change.Position);
 					if (replacedOrdinaryBlock is not null && BlockItem.FirstCreatingItem(replacedOrdinaryBlock.GetType()) is { } oldItem && oldItem.IsPaidItem())
 					{
 						paidItemDeltas[oldItem.Type] = paidItemDeltas.GetOr(oldItem.Type, 0) - 1;
@@ -78,23 +79,25 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 				// part of the list, the command scope still retains an undo/recovery snapshot.
 				this._changes.RegisterChangedBlock(change.Position);
 				changes.Add(new Eco.World.BlockChange(change.BlockType, change.Position));
-				accountingChanges.Add(new(change, replacedOrdinaryBlock, clearRetainedColor));
+				accountingChanges.Add(new(change, replacedOrdinaryBlock, clearRetainedPaint));
 			}
 
 			if (changes.Count == 0) return;
 			World.BatchApply(changes);
-			List<Vector3i> retainedColorPositions = accountingChanges.Where(x => x.ClearRetainedColor).Select(x => x.Change.Position).ToList();
-			if (retainedColorPositions.Count > 0) BlockColorManager.Obj.ClearColors(retainedColorPositions, true);
-
+			List<(Vector3i Position, BlockPaintLayers Paint)> paints = new();
+			BlockPaintLayers emptyPaint = new();
 			foreach (BlockAccountingChange accounting in accountingChanges)
 			{
 				if (accounting.ReplacedOrdinaryBlock is not null) StrangeItemProtection.DecrementUsed(this._userSession.User, accounting.ReplacedOrdinaryBlock);
 				StrangeItemProtection.IncrementUsedBlock(this._userSession.User, accounting.Change.BlockType);
-				if (!string.IsNullOrEmpty(accounting.Change.Color)) BlockColorManager.Obj.SetColor(accounting.Change.Position, ByteColor.FromHex(accounting.Change.Color));
+				if (accounting.ClearRetainedPaint) paints.Add((accounting.Change.Position, emptyPaint));
+				else if (accounting.Change.Paint is { } paint && World.GetBlock(accounting.Change.Position) is IColoredBlock placed && placed.GetType() == accounting.Change.BlockType)
+					paints.Add((accounting.Change.Position, paint));
 			}
+			if (paints.Count > 0) BlockColorManager.Obj.SetPaints(paints);
 		}
 
-		private bool TryScheduleBlock(Type blockType, Vector3i position, string? color, CancellationToken ct)
+		private bool TryScheduleBlock(Type blockType, Vector3i position, BlockPaintLayers? paint, CancellationToken ct)
 		{
 			ct.ThrowIfCancellationRequested();
 			ValidateBlockType(blockType);
@@ -110,7 +113,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 			}
 
 			this.CaptureChange(position, ct);
-			PendingBlockChange change = new(blockType, position, color);
+			PendingBlockChange change = new(blockType, position, paint);
 			if (this._pendingBlockIndices.TryGetValue(position, out int existingIndex))
 			{
 				this._pendingBlockChanges[existingIndex] = change;
@@ -125,7 +128,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 
 		private bool CanReplaceDirectly(Block block, Vector3i position, CancellationToken ct) => block is not WorldObjectManyBlock and not WorldObjectBlock and not PlantBlock and not TreeBlock and not IWaterBlock && !BlockContainerManager.Obj.IsBlockContained(position) && !this.FindWorldObjectsAt(position, ct).Any();
 
-		private readonly record struct PendingBlockChange(Type BlockType, Vector3i Position, string? Color);
-		private readonly record struct BlockAccountingChange(PendingBlockChange Change, Block? ReplacedOrdinaryBlock, bool ClearRetainedColor);
+		private readonly record struct PendingBlockChange(Type BlockType, Vector3i Position, BlockPaintLayers? Paint);
+		private readonly record struct BlockAccountingChange(PendingBlockChange Change, Block? ReplacedOrdinaryBlock, bool ClearRetainedPaint);
 	}
 }

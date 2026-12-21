@@ -9,6 +9,7 @@ using Eco.Mods.WorldEdit.Utils.Eco;
 using Eco.Mods.WorldEdit.Utils.Exceptions;
 using Eco.Shared.IoC;
 using Eco.Shared.Math;
+using Eco.Shared.Painting;
 using Eco.Shared.Utils;
 using Eco.Simulation;
 using Eco.Simulation.Agents;
@@ -68,10 +69,10 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 		{
 			ct.ThrowIfCancellationRequested();
 			if (!WorldHeight.IsValid(position.Y)) return false;
-			if (IsImpenetrable(position)) return false;
+			if (IsImpenetrable(position) || World.GetBlock(position) is not IColoredBlock) return false;
 			this.CaptureChange(position, ct);
-			if (color == ByteColor.Clear) BlockColorManager.Obj.ClearColors([position], true);
-			else BlockColorManager.Obj.SetColor(position, color);
+			if (color.A == 0) BlockColorManager.Obj.ClearPaint(position);
+			else BlockColorManager.Obj.SetPaint(position, BlockPaintLayers.AllFaces(new PaintLayer(PaintLayer.SolidPattern, 0, color)));
 			this._changes.RegisterChangedBlock(position);
 			return true;
 		}

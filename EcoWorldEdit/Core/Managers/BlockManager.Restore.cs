@@ -110,7 +110,7 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 		{
 			ct.ThrowIfCancellationRequested();
 			Vector3i position = ToBlockPosition(origin + block.LocalPosition);
-			this.TryScheduleBlock(block.BlockType, position, block.Color, ct);
+			this.TryScheduleBlock(block.BlockType, position, BlockPaint.Restore(block.Paint), ct);
 		}
 
 		private void RestorePlant(WorldEditBlock block, PlantBlockData plantData, Vector3 origin, CancellationToken ct)

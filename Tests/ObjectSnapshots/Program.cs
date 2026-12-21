@@ -1,6 +1,8 @@
 using System.Numerics;
 using Eco.Gameplay.Components.Storage;
 using Eco.Gameplay.Objects;
+using Eco.Gameplay.Painting;
+using Eco.Mods.TechTree;
 using Eco.Mods.WorldEdit;
 using Eco.Mods.WorldEdit.Core;
 using Eco.Mods.WorldEdit.Core.Commands;
@@ -8,14 +10,124 @@ using Eco.Mods.WorldEdit.Core.Managers;
 using Eco.Mods.WorldEdit.Model;
 using Eco.Mods.WorldEdit.Model.BlockData;
 using Eco.Mods.WorldEdit.Model.Components;
+using Eco.Mods.WorldEdit.Serializer.Migrations;
+using Eco.Mods.WorldEdit.Utils.Eco;
+using Eco.Mods.WorldEdit.Utils.Exceptions;
 using Eco.Shared.IoC;
 using Eco.Shared.Math;
+using Eco.Shared.Painting;
+using Eco.Shared.Utils;
 using Eco.World.Blocks;
 using Eco.World.Color;
+using Newtonsoft.Json.Linq;
 using World = Eco.World.World;
 
 var tests = new (string Name, Action Run)[]
 {
+	("blueprint 1.6 migrates whole-block color to six solid layers", () =>
+	{
+		var painted = LegacyBlock(typeof(StoneBlock), "#10203080");
+		var transparent = LegacyBlock(typeof(StoneBlock), "#10203000");
+		var unpainted = LegacyBlock(typeof(StoneBlock), null);
+		var root = LegacyBlueprint(painted, transparent, unpainted);
+
+		new BlueprintMigrationTo1_6().Migrate(root, LegacyMigrationInfo());
+
+		Check((string?)root["Version"] == "1.6", "blueprint format did not advance");
+		Check(new[] { painted, transparent, unpainted }.All(block => block.Property("Color") is null), "legacy Color survived migration");
+		var paint = ReadPaint(painted);
+		Check(paint.Select(layer => layer.Face).SequenceEqual(PaintFaceExtensions.All), "solid coat did not cover all six faces");
+		Check(paint.All(layer => layer.Slot == 0 && layer.Pattern == "Solid" && layer.Rotation == 0 && layer.Color == "#10203080"), "solid coat lost its color or alpha");
+		Check(ReadPaint(transparent).Count == 0 && ReadPaint(unpainted).Count == 0, "transparent or absent color created paint");
+	}),
+	("old road types reuse Eco replacement, top pattern and rotation", () =>
+	{
+		var ramp = LegacyBlock(typeof(AsphaltConcreteWhiteRampDashLineA90Block), "#102030");
+		var cube = LegacyBlock(typeof(AsphaltConcreteWhiteCubeBlock), null);
+		var edge = LegacyBlock(typeof(AsphaltConcreteWhiteEdgeBlock), null);
+		var sameAsTop = LegacyBlock(typeof(AsphaltConcreteWhiteCubeBlock), "#FFFFFFFF");
+		var root = LegacyBlueprint(ramp, cube, edge, sameAsTop);
+
+		new BlueprintMigrationTo1_6().Migrate(root, LegacyMigrationInfo());
+		new BlueprintRoadMarkingMigration().Migrate(root, LegacyMigrationInfo());
+
+		Check((string?)ramp["BlockType"] == typeof(AsphaltConcreteRampA90Block).AssemblyQualifiedName, "ramp form or rotation was replaced incorrectly");
+		Check(ReadPaint(ramp).Count == 7 && ReadPaint(ramp).Last() == new BlockPaintLayer(PaintFace.Top, 1, "DashedLine", 2, "#FFFFFFFF"), "road pattern did not stack above the old color");
+		Check((string?)cube["BlockType"] == typeof(AsphaltConcreteCubeBlock).AssemblyQualifiedName && ReadPaint(cube).Single() == new BlockPaintLayer(PaintFace.Top, 0, "Solid", 0, "#FFFFFFFF"), "white cube did not get top-only solid paint");
+		Check((string?)edge["BlockType"] == typeof(AsphaltConcreteCubeBlock).AssemblyQualifiedName && ReadPaint(edge).Count == 0, "neighbor-dependent edge got a pattern");
+		Check(ReadPaint(sameAsTop).Count == 6, "identical top paint was stacked twice");
+	}),
+	("face paint survives capture, JSON, paste, undo and redo across pattern IDs", () =>
+	{
+		Vector3i source = new(10, 20, 10);
+		Vector3i destination = new(20, 20, 20);
+		World.SetBlock(typeof(StoneBlock), source);
+		World.SetBlock(typeof(StoneBlock), destination);
+		var blockPaint = new BlockPaintLayers();
+		blockPaint[PaintFace.Top, 0] = new(0, 0, ByteColor.FromHex("#102030FF"));
+		blockPaint[PaintFace.Top, 2] = new(7, 3, ByteColor.FromHex("#A0B0C080"));
+		blockPaint[PaintFace.Left, 0] = new(11, 1, ByteColor.FromHex("#00FF00FF"));
+		BlockColorManager.Obj.SetPaint(source, blockPaint);
+
+		var clipboard = Manager(out _).Capture(source, (Vector3)source, new BlockCaptureContext()).Single();
+		var imported = JObject.FromObject(clipboard).ToObject<WorldEditBlock>()!;
+		PaintPatternManager.Patterns = [(50, new("CenterLine")), (51, new("DashedLine"))];
+		Manager(out var changes).Restore([imported], (Vector3)destination, default);
+		var pasted = BlockColorManager.Obj.GetPaint(destination);
+		Check(pasted[PaintFace.Top, 0] == blockPaint[PaintFace.Top, 0] && pasted[PaintFace.Top, 1].IsEmpty, "palette or empty slot changed");
+		Check(pasted[PaintFace.Top, 2] == new PaintLayer(50, 3, ByteColor.FromHex("#A0B0C080")) && pasted[PaintFace.Left, 0].Pattern == 51, "patterns were not remapped by name");
+
+		var redo = Reverse(changes);
+		Check(World.GetBlock(destination) is StoneBlock && !BlockColorManager.Obj.IsPainted(destination), "undo left paint on the same block type");
+		Reverse(redo);
+		Check(BlockPaint.Capture(BlockColorManager.Obj.GetPaint(destination)).SequenceEqual(imported.Paint!), "redo lost face paint");
+	}),
+	("clipboard yaw rotates patterns with the rendered face axes", () =>
+	{
+		BlockPaintLayer[] paint =
+		[
+			new(PaintFace.Front, 0, "CenterLine", 1, "#FFFFFFFF"),
+			new(PaintFace.Top, 1, "CenterLine", 3, "#FFFFFFFF"),
+			new(PaintFace.Bottom, 0, "CenterLine", 0, "#FFFFFFFF"),
+			new(PaintFace.Top, 0, "Solid", 0, "#FFFFFFFF")
+		];
+		var rotated = BlockPaint.Rotate(paint, 1)!;
+		Check(rotated[0] == (paint[0] with { Face = PaintFace.Right }), "side face yaw was incorrect");
+		Check(rotated[1].Rotation == 0 && rotated[2].Rotation == 3 && rotated[3] == paint[3], "top or bottom pattern rotated incorrectly");
+		Check(BlockPaint.Rotate(rotated, 3)!.SequenceEqual(paint), "inverse yaw did not recover paint");
+	}),
+	("unavailable paint pattern fails before placing a block", () =>
+	{
+		Vector3i destination = new(10, 20, 10);
+		World.SetBlock(typeof(StoneBlock), destination);
+		var before = World.GetBlock(destination);
+		var block = new WorldEditBlock(typeof(StoneBlock), Vector3.Zero, null, [new(PaintFace.Top, 0, "Missing", 0, "#FFFFFFFF")]);
+		try
+		{
+			Manager(out _).Restore([block], (Vector3)destination, default);
+			throw new InvalidOperationException("unknown pattern was accepted");
+		}
+		catch (WorldEditCommandException)
+		{
+			Check(ReferenceEquals(World.GetBlock(destination), before) && !BlockColorManager.Obj.IsPainted(destination), "missing pattern changed destination");
+		}
+	}),
+	("whole-block color replaces face layers and undo restores them", () =>
+	{
+		Vector3i position = new(10, 20, 10);
+		World.SetBlock(typeof(StoneBlock), position);
+		var original = new BlockPaintLayers();
+		original[PaintFace.Top, 0] = new(7, 2, ByteColor.FromHex("#A0B0C0FF"));
+		BlockColorManager.Obj.SetPaint(position, original);
+
+		var manager = Manager(out var changes);
+		Check(manager.TrySetColor(position, ByteColor.FromHex("#10203080")), "solid color could not be applied");
+		var solid = BlockPaint.Capture(BlockColorManager.Obj.GetPaint(position));
+		Check(solid.Count == 6 && solid.All(layer => layer.Pattern == "Solid" && layer.Color == "#10203080"), "solid color did not replace face layers");
+		Reverse(changes);
+		Check(BlockPaint.Capture(BlockColorManager.Obj.GetPaint(position)).SequenceEqual(BlockPaint.Capture(original)), "undo did not restore the decorated face");
+		Check(Manager(out _).TrySetColor(position, ByteColor.FromHex("#10203000")) && !BlockColorManager.Obj.IsPainted(position), "clear color left face paint");
+	}),
 	("lift paste / undo / redo / undo", () =>
 	{
 		var changes = Paste(Object(typeof(LiftObject), new(10, 20, 10)));
@@ -284,7 +396,8 @@ Console.WriteLine($"{passed}/{tests.Length} passed");
 static void Reset()
 {
 	World.Blocks.Clear();
-	BlockColorManager.Obj.Colors.Clear();
+	BlockColorManager.Obj.Paints.Clear();
+	PaintPatternManager.Patterns = [(7, new("CenterLine")), (11, new("DashedLine"))];
 	FixtureManager.Instance.Objects.Clear(); FixtureManager.Instance.Enumerations = 0;
 	ServiceHolder<IWorldObjectManager>.Obj = FixtureManager.Instance;
 	WorldObjectManager.Creates = 0; WorldObjectManager.FailOnCreate = 0; WorldObjectManager.FailStorage = false; WorldObjectManager.AfterCreate = null;
@@ -298,3 +411,13 @@ static WorldObject Create(Type type, Vector3 position, WorldObject? parent = nul
 static WorldEditBlock Object(Type type, Vector3 position) => new(typeof(WorldObjectBlock), position, new WorldObjectBlockData(type, default, Guid.NewGuid(), null, "", []), null);
 static CommandChangeSet Paste(params WorldEditBlock[] objects) { var manager = Manager(out var changes); manager.Restore([], [], objects, Vector3.Zero, false, default); return changes; }
 static CommandChangeSet Reverse(CommandChangeSet snapshot) { var manager = Manager(out var changes); manager.Restore(snapshot.AffectedBlocks, Vector3.Zero, default); return changes; }
+static JObject LegacyBlueprint(params JObject[] blocks) => new()
+{
+	["Version"] = "1.5",
+	["Blocks"] = new JArray(blocks),
+	["Plants"] = new JArray(),
+	["Objects"] = new JArray()
+};
+static JObject LegacyBlock(Type type, string? color) => new() { ["BlockType"] = type.AssemblyQualifiedName, ["Color"] = color };
+static MigrationInfo LegacyMigrationInfo() => new(new Version(1, 5), new Version(0, 14, 1, 1));
+static IReadOnlyList<BlockPaintLayer> ReadPaint(JObject block) => block["Paint"]?.ToObject<BlockPaintLayer[]>() ?? [];

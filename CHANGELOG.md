@@ -2,9 +2,16 @@
 
 ## [3.0.6] - 2026-12-21
 
+### Added
+
+- Blueprint format 1.6 stores paint layers on each block face, including their order, pattern names, RGBA colors, and rotations. WorldEdit preserves these layers when copying, pasting, rotating, undoing, and redoing edits.
+- Importing older blueprints converts whole-block colors to one solid paint layer on each of the six faces. A separate migration follows Eco's road marking table, replacing legacy asphalt marking blocks with the corresponding asphalt forms and applying the matching white pattern and rotation to the top face where defined.
+
 ### Changed
 
 - Updated the required Eco reference assemblies to 0.14.3.2 beta release-1136.
+- The `color` command now uses Eco's layered paint API. A solid color replaces the existing paint on all faces, and `clear` removes all paint layers.
+- Pasting a blueprint that references an unavailable paint pattern stops with an error naming the missing pattern.
 
 ### Fixed
 

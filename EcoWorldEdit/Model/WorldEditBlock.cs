@@ -10,15 +10,16 @@ namespace Eco.Mods.WorldEdit.Model
 		public Type BlockType { get; init; }
 		[JsonProperty("Position")] public Vector3 LocalPosition { get; init; }
 		public IBlockData? BlockData { get; init; }
-		public string? Color { get; init; }
+		[JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+		public IReadOnlyList<BlockPaintLayer>? Paint { get; init; }
 
 		[JsonConstructor]
-		public WorldEditBlock(Type blockType, Vector3 localPosition, IBlockData? blockData, string? color)
+		public WorldEditBlock(Type blockType, Vector3 localPosition, IBlockData? blockData, IReadOnlyList<BlockPaintLayer>? paint)
 		{
 			this.BlockType = blockType ?? throw new ArgumentNullException(nameof(blockType));
 			this.LocalPosition = localPosition;
 			this.BlockData = blockData;
-			this.Color = color;
+			this.Paint = paint;
 		}
 
 		/// <summary>Classifies the serialized payload, independently of the external game block type.</summary>

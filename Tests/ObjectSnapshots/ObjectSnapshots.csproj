@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.cs" Link="Production/BlockManager.cs" />
     <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.Batch.cs" Link="Production/BlockManager.Batch.cs" />
     <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.Capture.cs" Link="Production/BlockManager.Capture.cs" />
@@ -14,5 +15,13 @@
     <Compile Include="../../EcoWorldEdit/Core/Managers/BlockCaptureContext.cs" Link="Production/BlockCaptureContext.cs" />
     <Compile Include="../../EcoWorldEdit/Core/Managers/BlockRestoreContext.cs" Link="Production/BlockRestoreContext.cs" />
     <Compile Include="../../EcoWorldEdit/Core/Commands/CommandChangeSet.cs" Link="Production/CommandChangeSet.cs" />
+    <Compile Include="../../EcoWorldEdit/Model/WorldEditBlock.cs" Link="Production/WorldEditBlock.cs" />
+    <Compile Include="../../EcoWorldEdit/Model/BlockPaintLayer.cs" Link="Production/BlockPaintLayer.cs" />
+    <Compile Include="../../EcoWorldEdit/Utils/Eco/BlockPaint.cs" Link="Production/BlockPaint.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/BlueprintMigrationJson.cs" Link="Production/BlueprintMigrationJson.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/BlueprintMigrationTo1_6.cs" Link="Production/BlueprintMigrationTo1_6.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/BlueprintRoadMarkingMigration.cs" Link="Production/BlueprintRoadMarkingMigration.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/IBlueprintMigration.cs" Link="Production/IBlueprintMigration.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/MigrationInfo.cs" Link="Production/MigrationInfo.cs" />
   </ItemGroup>
 </Project>

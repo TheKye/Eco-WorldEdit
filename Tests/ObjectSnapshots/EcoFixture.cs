@@ -54,38 +54,31 @@ namespace Eco.World.Blocks
 {
 	public class Block { public bool Is<T>() => this is T; }
 	public class EmptyBlock : Block;
-	public class StoneBlock : Block;
+	public class StoneBlock : Block, Eco.World.Color.IColoredBlock;
 	public class CrateBlock : Block;
 	public interface IWaterBlock;
-}
-namespace Eco.World.Color
-{
-	public readonly record struct ByteColor(string HexRGBA)
-	{
-		public static ByteColor Clear => new("");
-		public static ByteColor FromHex(string value) => new(value);
-	}
-	public class BlockColorManager
-	{
-		public static readonly BlockColorManager Obj = new();
-		public Dictionary<Eco.Shared.Math.Vector3i, ByteColor> Colors = new();
-		public bool TryGetColorData(Eco.Shared.Math.Vector3i position, out ByteColor color) => this.Colors.TryGetValue(position, out color);
-		public void SetColor(Eco.Shared.Math.Vector3i position, ByteColor color) => this.Colors[position] = color;
-		public void ClearColors(IEnumerable<Eco.Shared.Math.Vector3i> positions, bool sync) { foreach (var position in positions) this.Colors.Remove(position); }
-	}
 }
 namespace Eco.World
 {
 	using Eco.Shared.Math;
 	using Eco.World.Blocks;
+	using Eco.World.Color;
 	public readonly record struct BlockChange(Type BlockType, Vector3i Position);
 	public static class World
 	{
 		public static readonly Dictionary<Vector3i, Block> Blocks = new();
 		public static Vector3i GetWrappedWorldPosition(Vector3i p) => new((p.x % 100 + 100) % 100, p.y, (p.z % 100 + 100) % 100);
 		public static Block GetBlock(Vector3i p) => Blocks.GetValueOrDefault(GetWrappedWorldPosition(p), new EmptyBlock());
-		public static void SetBlock(Type type, Vector3i p) => Blocks[GetWrappedWorldPosition(p)] = (Block)Activator.CreateInstance(type)!;
-		public static void DeleteBlock(Vector3i p, bool sync = true) => Blocks.Remove(GetWrappedWorldPosition(p));
+		public static void SetBlock(Type type, Vector3i p)
+		{
+			if (GetBlock(p).GetType() != type || !typeof(IColoredBlock).IsAssignableFrom(type)) BlockColorManager.Obj.ClearPaint(p);
+			Blocks[GetWrappedWorldPosition(p)] = (Block)Activator.CreateInstance(type)!;
+		}
+		public static void DeleteBlock(Vector3i p, bool sync = true)
+		{
+			BlockColorManager.Obj.ClearPaint(p);
+			Blocks.Remove(GetWrappedWorldPosition(p));
+		}
 		public static void BatchApply(IEnumerable<BlockChange> changes) { foreach (var change in changes) SetBlock(change.BlockType, change.Position); }
 	}
 }
@@ -280,17 +273,6 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 		public static void IncrementUsedItem(Eco.Gameplay.Players.User user, Eco.Gameplay.Items.Item item, int amount = 1) { }
 		public static void DecrementUsedItem(Eco.Gameplay.Players.User user, Eco.Gameplay.Items.Item item) => RemovedItems++;
 		public static void DecrementUsed(Eco.Gameplay.Players.User user, Eco.World.Blocks.Block block) { }
-	}
-}
-namespace Eco.Mods.WorldEdit.Model
-{
-	public record WorldEditBlock(Type BlockType, Vector3 LocalPosition, Eco.Mods.WorldEdit.Model.BlockData.IBlockData? BlockData, string? Color)
-	{
-		public bool IsWorldObjectInternally() => this.BlockData is Eco.Mods.WorldEdit.Model.BlockData.WorldObjectBlockData;
-		public bool IsPlantInternally() => this.BlockData is Eco.Mods.WorldEdit.Model.BlockData.PlantBlockData;
-		public bool IsBlockInternally() => this.BlockData is null;
-		public bool IsSupportedInternally() => true;
-		public bool IsEmptyBlock() => this.BlockType == typeof(Eco.World.Blocks.EmptyBlock) && this.BlockData is null;
 	}
 }
 namespace Eco.Mods.WorldEdit.Model.BlockData

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Eco.Mods.WorldEdit.Model;
 using Eco.Mods.WorldEdit.Model.BlockData;
+using Eco.Mods.WorldEdit.Utils.Eco;
 using Eco.Mods.WorldEdit.Utils.Exceptions;
 using Eco.World.Blocks;
 
@@ -26,7 +27,8 @@ namespace Eco.Mods.WorldEdit.Core.Transformers
 			{
 				LocalPosition = localPosition,
 				BlockType = RotateBlockType(block, quarterTurns),
-				BlockData = RotateBlockData(block.BlockData, exactAngle)
+				BlockData = RotateBlockData(block.BlockData, exactAngle),
+				Paint = BlockPaint.Rotate(block.Paint, quarterTurns)
 			};
 		}
 

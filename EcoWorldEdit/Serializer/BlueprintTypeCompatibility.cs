@@ -4,6 +4,7 @@ using Eco.Gameplay.Modules;
 using Eco.Gameplay.Objects;
 using Eco.Gameplay.Settlements.ClaimStakes.Internal;
 using Eco.Mods.WorldEdit.Core.Managers;
+using Eco.Mods.WorldEdit.Model;
 using Eco.Mods.WorldEdit.Model.BlockData;
 using Eco.Mods.WorldEdit.Model.Components;
 using Eco.Simulation.Types;
@@ -35,7 +36,7 @@ namespace Eco.Mods.WorldEdit.Serializer
 				LogUnavailable(typeToken, block, "replaced block with EmptyBlock");
 				block["BlockType"] = TypeManager.Obj.GetString(typeof(EmptyBlock));
 				block["BlockData"] = JValue.CreateNull();
-				block["Color"] = JValue.CreateNull();
+				block.Remove(nameof(WorldEditBlock.Paint));
 			}
 		}
 
