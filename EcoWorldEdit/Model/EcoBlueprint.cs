@@ -10,8 +10,10 @@ namespace Eco.Mods.WorldEdit.Model
 		public List<WorldEditBlock> Blocks { get; private set; }
 		public List<WorldEditBlock> Plants { get; private set; }
 		public List<WorldEditBlock> Objects { get; private set; }
+		[JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+		public Vector3i? Pivot { get; }
 
-		public static EcoBlueprint Create(List<WorldEditBlock> blocks, List<WorldEditBlock> plants, List<WorldEditBlock> worldObjects, AuthorInformation author, Vector3i dimension)
+		public static EcoBlueprint Create(List<WorldEditBlock> blocks, List<WorldEditBlock> plants, List<WorldEditBlock> worldObjects, AuthorInformation author, Vector3i dimension, Vector3i? pivot)
 		{
 			return new EcoBlueprint(
 				WorldEditSerializer.CurrentVersion,
@@ -20,17 +22,19 @@ namespace Eco.Mods.WorldEdit.Model
 				blocks,
 				plants,
 				worldObjects,
-				dimension
+				dimension,
+				pivot
 			);
 		}
 
 		[JsonConstructor]
-		public EcoBlueprint(Version version, string ecoVersion, AuthorInformation? author, List<WorldEditBlock> blocks, List<WorldEditBlock> plants, List<WorldEditBlock> objects, Vector3i dimension) :
+		public EcoBlueprint(Version version, string ecoVersion, AuthorInformation? author, List<WorldEditBlock> blocks, List<WorldEditBlock> plants, List<WorldEditBlock> objects, Vector3i dimension, Vector3i? pivot = null) :
 		base(version, ecoVersion, author ?? AuthorInformation.Unowned(), dimension)
 		{
 			this.Blocks = blocks;
 			this.Plants = plants;
 			this.Objects = objects;
+			this.Pivot = pivot;
 		}
 
 		public override string ToString()

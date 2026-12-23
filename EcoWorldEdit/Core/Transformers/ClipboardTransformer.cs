@@ -28,7 +28,11 @@ namespace Eco.Mods.WorldEdit.Core.Transformers
 			List<WorldEditBlock> blocks = Translate(source.Blocks, offset, ct);
 			List<WorldEditBlock> plants = Translate(source.Plants, offset, ct);
 			List<WorldEditBlock> worldObjects = Translate(source.WorldObjects, offset, ct);
-			return Clipboard.Create(blocks, plants, worldObjects, source.Author, dimension);
+			Vector3i? pivot = source.Pivot is { } sourcePivot ? new Vector3i(
+				checked(sourcePivot.X - bounds.Minimum.X),
+				checked(sourcePivot.Y - bounds.Minimum.Y),
+				checked(sourcePivot.Z - bounds.Minimum.Z)) : null;
+			return Clipboard.Create(blocks, plants, worldObjects, source.Author, dimension, pivot);
 		}
 
 		public static Clipboard Rotate(Clipboard source, float degrees, CancellationToken ct = default)
@@ -44,7 +48,7 @@ namespace Eco.Mods.WorldEdit.Core.Transformers
 			ValidateDimension(source.Dimension);
 
 			Matrix4x4 rotation = Matrix4x4.CreateRotationY(gridAngle * (MathF.PI / 180f));
-			(Vector3 shift, Vector3i dimension) = CalculateBounds(source.Dimension, rotation);
+			(Vector3i shift, Vector3i dimension) = CalculateBounds(source.Dimension, rotation);
 			Matrix4x4 structuralTransform = rotation * Matrix4x4.CreateTranslation(shift);
 
 			List<WorldEditBlock> blocks = Transform(source.Blocks, structuralTransform, exactAngle, quarterTurns, ct);
@@ -54,7 +58,21 @@ namespace Eco.Mods.WorldEdit.Core.Transformers
 			ct.ThrowIfCancellationRequested();
 			ValidateCollisions(blocks, plants, worldObjects, ct);
 			ct.ThrowIfCancellationRequested();
-			return Normalize(Clipboard.Create(blocks, plants, worldObjects, source.Author, dimension), ct);
+			Vector3i? pivot = source.Pivot is { } sourcePivot ? RotatePivot(sourcePivot, quarterTurns, shift) : null;
+			return Normalize(Clipboard.Create(blocks, plants, worldObjects, source.Author, dimension, pivot), ct);
+		}
+
+		private static Vector3i RotatePivot(Vector3i pivot, int quarterTurns, Vector3i shift)
+		{
+			// Use the same grid rotation as the blocks without floating-point error for distant pivots.
+			(long x, long z) = quarterTurns switch
+			{
+				1 => (pivot.Z, -(long)pivot.X),
+				2 => (-(long)pivot.X, -(long)pivot.Z),
+				3 => (-(long)pivot.Z, pivot.X),
+				_ => (pivot.X, pivot.Z)
+			};
+			return new Vector3i(checked((int)(x + shift.X)), pivot.Y, checked((int)(z + shift.Z)));
 		}
 
 		private static List<WorldEditBlock> Transform(IReadOnlyList<WorldEditBlock> source, Matrix4x4 transform, float exactAngle, int quarterTurns, CancellationToken ct)
@@ -108,7 +126,7 @@ namespace Eco.Mods.WorldEdit.Core.Transformers
 			}
 		}
 
-		private static (Vector3 Shift, Vector3i Dimension) CalculateBounds(Vector3i dimension, Matrix4x4 rotation)
+		private static (Vector3i Shift, Vector3i Dimension) CalculateBounds(Vector3i dimension, Matrix4x4 rotation)
 		{
 			float maxSourceX = dimension.X - 1;
 			float maxSourceZ = dimension.Z - 1;
@@ -124,7 +142,7 @@ namespace Eco.Mods.WorldEdit.Core.Transformers
 			float maxX = corners.Max(corner => MathF.Round(corner.X, MidpointRounding.AwayFromZero));
 			float minZ = corners.Min(corner => MathF.Round(corner.Z, MidpointRounding.AwayFromZero));
 			float maxZ = corners.Max(corner => MathF.Round(corner.Z, MidpointRounding.AwayFromZero));
-			Vector3 shift = new(-minX, 0, -minZ);
+			Vector3i shift = new((int)-minX, 0, (int)-minZ);
 			Vector3i newDimension = new((int)(maxX - minX + 1), dimension.Y, (int)(maxZ - minZ + 1));
 			return (shift, newDimension);
 		}

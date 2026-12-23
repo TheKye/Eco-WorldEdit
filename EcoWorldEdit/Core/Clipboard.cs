@@ -14,18 +14,21 @@ namespace Eco.Mods.WorldEdit.Core
 		public IReadOnlyList<WorldEditBlock> WorldObjects => this._worldObjects;
 		/// <summary>Dimension in Width, Height, Length. Zero vector if not provided.</summary>
 		public Vector3i Dimension { get; }
+		/// <summary>The player's copy position relative to the clipboard minimum corner, if known.</summary>
+		public Vector3i? Pivot { get; }
 		public AuthorInformation Author { get; }
 		public int Count { get; }
 
-		public static Clipboard Empty { get; } = new([], [], [], AuthorInformation.Unowned(), Vector3i.Zero);
+		public static Clipboard Empty { get; } = new([], [], [], AuthorInformation.Unowned(), Vector3i.Zero, null);
 
-		private Clipboard(List<WorldEditBlock> blocks, List<WorldEditBlock> plants, List<WorldEditBlock> worldObjects, AuthorInformation authorInformation, Vector3i dimension)
+		private Clipboard(List<WorldEditBlock> blocks, List<WorldEditBlock> plants, List<WorldEditBlock> worldObjects, AuthorInformation authorInformation, Vector3i dimension, Vector3i? pivot)
 		{
 			this._blocks = blocks ?? throw new ArgumentNullException(nameof(blocks));
 			this._plants = plants ?? throw new ArgumentNullException(nameof(plants));
 			this._worldObjects = worldObjects ?? throw new ArgumentNullException(nameof(worldObjects));
 			this.Author = authorInformation ?? throw new ArgumentNullException(nameof(authorInformation));
 			this.Dimension = dimension;
+			this.Pivot = pivot;
 			this.Count = this._blocks.Count + this._plants.Count + this._worldObjects.Count;
 		}
 
@@ -33,14 +36,15 @@ namespace Eco.Mods.WorldEdit.Core
 		/// Creates a clipboard that takes ownership of the supplied collections.
 		/// The collections must not be modified after this!
 		/// </summary>
-		public static Clipboard Create(List<WorldEditBlock> blocks, List<WorldEditBlock> plants, List<WorldEditBlock> worldObjects, AuthorInformation author, Vector3i dimension)
+		public static Clipboard Create(List<WorldEditBlock> blocks, List<WorldEditBlock> plants, List<WorldEditBlock> worldObjects, AuthorInformation author, Vector3i dimension, Vector3i? pivot)
 		{
 			return new Clipboard(
 				blocks,
 				plants,
 				worldObjects,
 				author,
-				dimension);
+				dimension,
+				pivot);
 		}
 
 		public static Clipboard Create(EcoBlueprint blueprint)
@@ -52,7 +56,8 @@ namespace Eco.Mods.WorldEdit.Core
 				blueprint.Plants,
 				blueprint.Objects,
 				blueprint.Author,
-				blueprint.Dimension);
+				blueprint.Dimension,
+				blueprint.Pivot);
 		}
 
 		public EcoBlueprint ToBlueprint()
@@ -62,7 +67,8 @@ namespace Eco.Mods.WorldEdit.Core
 				this._plants,
 				this._worldObjects,
 				this.Author,
-				this.Dimension);
+				this.Dimension,
+				this.Pivot);
 		}
 	}
 }

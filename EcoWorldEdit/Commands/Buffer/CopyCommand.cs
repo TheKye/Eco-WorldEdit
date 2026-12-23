@@ -33,6 +33,7 @@ namespace Eco.Mods.WorldEdit.Commands.Buffer
 			if (!context.Selection.IsSet()) throw new WorldEditCommandException("Please set both points first!");
 			WorldRange selection = context.Selection.FixToWorldSize();
 			Vector3i origin = selection.min;
+			Vector3i pivot = context.User.Position.Round() - origin;
 			List<WorldEditBlock> blocks = new();
 			List<WorldEditBlock> plants = new();
 			List<WorldEditBlock> objects = new();
@@ -55,7 +56,8 @@ namespace Eco.Mods.WorldEdit.Commands.Buffer
 				plants,
 				objects,
 				new AuthorInformation(context.User),
-				new Vector3i(selection.WidthInc, selection.HeightInc, selection.LengthInc));
+				new Vector3i(selection.WidthInc, selection.HeightInc, selection.LengthInc),
+				pivot);
 			context.UserSession.SetClipboard(ClipboardTransformer.Normalize(clipboard, ct));
 		}
 	}

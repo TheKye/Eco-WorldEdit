@@ -56,6 +56,11 @@ namespace Eco.Mods.WorldEdit.Serializer.Migrations
 				checked(maximum[0] + 1),
 				checked(maximum[1] + 1),
 				checked(maximum[2] + 1));
+			// Preserve the player-relative origin from v2 files before it is lost in normalization.
+			if (info.Version < new Version(1, 4))
+			{
+				root[nameof(EcoBlueprint.Pivot)] = new JArray(checked(-minimum[0]), checked(-minimum[1]), checked(-minimum[2]));
+			}
 			BlueprintMigrationJson.SetVersion(root, this.TargetVersion);
 		}
 	}

@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.0.7] - 2026-12-23
+
+### Changed
+
+- Bring back v2 command logic of `rotate` and `paste`. `anchor` command breaks the link to player postion and use visual selection position for precise placement. `cut` and `copy` store pivot to player position separately. Blueprints store pivot separately, v2 blueprints supported with migration.
+
 ## [3.0.6] - 2026-12-21
 
 ### Added

@@ -6,12 +6,25 @@ namespace Eco.Shared.Math
 {
 	public readonly record struct Vector3i(int x, int y, int z)
 	{
+		public static Vector3i Zero => default;
+		public int X => this.x;
 		public int Y => this.y;
+		public int Z => this.z;
 		public static explicit operator Vector3i(Vector3 value) => new((int)value.X, (int)value.Y, (int)value.Z);
 		public static implicit operator Vector3(Vector3i value) => new(value.x, value.y, value.z);
 		public static Vector3i operator +(Vector3i a, Vector3i b) => new(a.x + b.x, a.y + b.y, a.z + b.z);
+		public static Vector3i operator -(Vector3i a, Vector3i b) => new(a.x - b.x, a.y - b.y, a.z - b.z);
 	}
-	public readonly record struct Quaternion;
+	public readonly record struct Quaternion(float X, float Y, float Z, float W)
+	{
+		public static Quaternion operator *(Quaternion a, Quaternion b)
+		{
+			var product = new System.Numerics.Quaternion(a.X, a.Y, a.Z, a.W) * new System.Numerics.Quaternion(b.X, b.Y, b.Z, b.W);
+			return new(product.X, product.Y, product.Z, product.W);
+		}
+		public Vector3 RotateVector(Vector3 value) => Vector3.Transform(value, new System.Numerics.Quaternion(this.X, this.Y, this.Z, this.W));
+		public static bool IsValid(Quaternion value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z) && float.IsFinite(value.W);
+	}
 	public static class VectorExtensions
 	{
 		public static Vector3i XYZi(this Vector3 value) => new((int)MathF.Round(value.X), (int)MathF.Round(value.Y), (int)MathF.Round(value.Z));
@@ -251,7 +264,6 @@ namespace Eco.Mods.WorldEdit.Core
 {
 	public class UserSession { public Eco.Gameplay.Players.User User = new(); public Eco.Gameplay.Players.Player Player = new(); }
 }
-namespace Eco.Mods.WorldEdit.Utils.Exceptions { public class WorldEditCommandException(string message) : Exception(message); }
 namespace Eco.Mods.WorldEdit.Utils.Eco { public static class WorldHeight { public const int Min = 0; public const int Max = 200; public static bool IsValid(int y) => y >= Min && y <= Max; } }
 namespace Eco.Mods.WorldEdit.Utils
 {
@@ -260,6 +272,9 @@ namespace Eco.Mods.WorldEdit.Utils
 	{
 		public static bool IsPlantBlock(global::Eco.World.Blocks.Block block) => block is global::Eco.Gameplay.Plants.PlantBlock;
 		public static bool TryGetBlockPosition(Vector3 value, out global::Eco.Shared.Math.Vector3i position) { position = (global::Eco.Shared.Math.Vector3i)value; return (Vector3)position == value; }
+		public static bool IsVoxelAligned(Vector3 value) => TryGetBlockPosition(value, out _);
+		public static Vector3 RoundToVoxel(Vector3 value) => new(MathF.Round(value.X, MidpointRounding.AwayFromZero), MathF.Round(value.Y, MidpointRounding.AwayFromZero), MathF.Round(value.Z, MidpointRounding.AwayFromZero));
+		public static bool TryGetRotatedVariant(Type type, int quarterTurns, out Type rotatedType) { rotatedType = type; return true; }
 	}
 }
 namespace Eco.Mods.WorldEdit.Core.Managers

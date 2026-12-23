@@ -119,18 +119,17 @@ namespace Eco.Mods.WorldEdit.Core.Managers
 
 namespace Eco.Mods.WorldEdit.Model
 {
-	internal class EcoBlueprint
+	internal sealed record AuthorInformation(string Name, string SlgID, string SteamID)
 	{
-		public List<WorldEditBlock> Blocks { get; } = [];
-		public List<WorldEditBlock> Plants { get; } = [];
-		public List<WorldEditBlock> Objects { get; } = [];
+		public static AuthorInformation Unowned() => new("Unowned", "", "");
 	}
+}
 
-	internal class EcoBlueprintInfo
+namespace Eco.Mods.WorldEdit.Serializer
+{
+	internal static class WorldEditSerializer
 	{
-		public Version? Version { get; }
-		public AuthorInformation? Author { get; }
+		public static readonly Version CurrentVersion = new(1, 6);
+		public const string CurrentEcoVersion = "0.14.3.2";
 	}
-
-	internal sealed record AuthorInformation(string Name, string SlgID, string SteamID);
 }

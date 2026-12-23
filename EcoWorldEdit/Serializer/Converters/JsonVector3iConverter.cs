@@ -1,14 +1,16 @@
-using System.Diagnostics.CodeAnalysis;
 using Eco.Shared.Math;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace Eco.Mods.WorldEdit.Serializer.Converters
 {
-	internal class JsonVector3iConverter : JsonConverter<Vector3i>
+	internal class JsonVector3iConverter : JsonConverter
 	{
-		public override Vector3i ReadJson(JsonReader reader, Type objectType, [AllowNull] Vector3i existingValue, bool hasExistingValue, JsonSerializer serializer)
+		public override bool CanConvert(Type objectType) => objectType == typeof(Vector3i) || objectType == typeof(Vector3i?);
+
+		public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
 		{
+			if (reader.TokenType == JsonToken.Null && objectType == typeof(Vector3i?)) return null;
 			JArray array = JArray.Load(reader);
 			return new Vector3i(
 				(int)array[0],
@@ -17,9 +19,14 @@ namespace Eco.Mods.WorldEdit.Serializer.Converters
 			);
 		}
 
-		public override void WriteJson(JsonWriter writer, [AllowNull] Vector3i value, JsonSerializer serializer)
+		public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
 		{
-			JArray array = new() { value.x, value.y, value.z, };
+			if (value is not Vector3i vector)
+			{
+				writer.WriteNull();
+				return;
+			}
+			JArray array = new() { vector.x, vector.y, vector.z };
 			array.WriteTo(writer);
 		}
 	}

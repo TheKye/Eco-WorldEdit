@@ -15,7 +15,7 @@ namespace Eco.Mods.WorldEdit.Commands.Buffer
 	{
 		public bool PreserveClipboardAnchor => true;
 
-		[ChatSubCommand(nameof(WorldEditCommand.WorldEdit), helpText: "Pastes the clipboard at its active anchor or your position.", shortCut: "paste", level: ChatAuthorizationLevel.Admin)]
+		[ChatSubCommand(nameof(WorldEditCommand.WorldEdit), helpText: "Pastes the clipboard at its active anchor or relative to your position.", shortCut: "paste", level: ChatAuthorizationLevel.Admin)]
 		public static void Paste(User user, bool skipEmpty = false)
 		{
 			try
@@ -43,7 +43,16 @@ namespace Eco.Mods.WorldEdit.Commands.Buffer
 		{
 			Clipboard clipboard = context.UserSession.Clipboard;
 			if (clipboard.Count <= 0) throw new WorldEditCommandException($"Please /copy a selection or /import blueprint first!");
-			Vector3i pasteOrigin = context.UserSession.IsClipboardAnchored ? context.Selection.min : context.User.Position.Round();
+			Vector3i pasteOrigin = context.Selection.min;
+			if (!context.UserSession.IsClipboardAnchored)
+			{
+				Vector3i playerPosition = context.User.Position.Round();
+				Vector3i pivot = clipboard.Pivot ?? Vector3i.Zero;
+				pasteOrigin = new Vector3i(
+					checked(playerPosition.X - pivot.X),
+					checked(playerPosition.Y - pivot.Y),
+					checked(playerPosition.Z - pivot.Z));
+			}
 			BlockManager blockManager = context.BlockManager;
 			if (blockManager.GetPlacementHeightRange(clipboard.Blocks, clipboard.Plants, clipboard.WorldObjects, SkipEmpty, ct) is { } localRange)
 			{

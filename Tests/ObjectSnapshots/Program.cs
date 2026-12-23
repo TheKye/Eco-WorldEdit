@@ -7,9 +7,11 @@ using Eco.Mods.WorldEdit;
 using Eco.Mods.WorldEdit.Core;
 using Eco.Mods.WorldEdit.Core.Commands;
 using Eco.Mods.WorldEdit.Core.Managers;
+using Eco.Mods.WorldEdit.Core.Transformers;
 using Eco.Mods.WorldEdit.Model;
 using Eco.Mods.WorldEdit.Model.BlockData;
 using Eco.Mods.WorldEdit.Model.Components;
+using Eco.Mods.WorldEdit.Serializer.Converters;
 using Eco.Mods.WorldEdit.Serializer.Migrations;
 using Eco.Mods.WorldEdit.Utils.Eco;
 using Eco.Mods.WorldEdit.Utils.Exceptions;
@@ -19,11 +21,64 @@ using Eco.Shared.Painting;
 using Eco.Shared.Utils;
 using Eco.World.Blocks;
 using Eco.World.Color;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using World = Eco.World.World;
 
 var tests = new (string Name, Action Run)[]
 {
+	("clipboard rotation preserves player-relative placement and corner-relative geometry", () =>
+	{
+		var blocks = new List<WorldEditBlock> { new(typeof(StoneBlock), new Vector3(3, 0, 1), null, null) };
+		var author = AuthorInformation.Unowned();
+		var source = Clipboard.Create(blocks, [], [], author, new Vector3i(4, 1, 2), new Vector3i(-2, 1, 4));
+		var cornerSource = Clipboard.Create(blocks, [], [], author, source.Dimension, null);
+		Vector3[] relativePositions = [new(-3, -1, -5), new(-5, -1, 3), new(3, -1, 5), new(5, -1, -3)];
+
+		foreach (Vector3 expectedPosition in relativePositions)
+		{
+			source = ClipboardTransformer.Rotate(source, 90);
+			cornerSource = ClipboardTransformer.Rotate(cornerSource, 90);
+			Check(source.Pivot.HasValue, "rotate dropped the player pivot");
+			Check(source.Blocks.Single().LocalPosition - (Vector3)source.Pivot.GetValueOrDefault() == expectedPosition, "rotate moved the block relative to the player pivot");
+			Check(source.Blocks.Single().LocalPosition == cornerSource.Blocks.Single().LocalPosition && source.Dimension == cornerSource.Dimension, "pivot changed the anchor geometry");
+			Check(cornerSource.Pivot is null, "corner-relative rotation invented a pivot");
+		}
+	}),
+	("clipboard normalization carries the pivot when an object extends the bounds", () =>
+	{
+		var source = Clipboard.Create([], [], [Object(typeof(NoFootprintObject), new(-0.25f, -1.5f, 0))], AuthorInformation.Unowned(), new Vector3i(2, 2, 2), new Vector3i(3, 1, -2));
+		var normalized = ClipboardTransformer.Normalize(source);
+		Check(normalized.Pivot == new Vector3i(4, 3, -2), "normalization did not move the pivot with the origin");
+		Check(normalized.WorldObjects.Single().LocalPosition == new Vector3(0.75f, 0.5f, 0), "object placement was not normalized");
+	}),
+	("blueprints round-trip an optional clipboard pivot", () =>
+	{
+		var serializer = JsonSerializer.Create(new JsonSerializerSettings { Converters = { new JsonVector3iConverter() } });
+		foreach (Vector3i? pivot in new Vector3i?[] { new(-4, 2, 7), Vector3i.Zero, null })
+		{
+			var source = Clipboard.Create([], [], [], AuthorInformation.Unowned(), new Vector3i(1, 1, 2), pivot);
+			var json = JObject.FromObject(source.ToBlueprint(), serializer);
+			Check(pivot.HasValue ? json["Pivot"] is JArray { Count: 3 } : json.Property("Pivot") is null, "blueprint did not encode its optional pivot as expected");
+			var imported = Clipboard.Create(json.ToObject<EcoBlueprint>(serializer)!);
+			Check(imported.Pivot == pivot && imported.Dimension == source.Dimension, "blueprint serialization lost the pivot or dimensions");
+		}
+	}),
+	("legacy blueprint normalization recovers the v2 pivot only", () =>
+	{
+		foreach (Version originalVersion in new[] { new Version(1, 3), new Version(1, 4) })
+		{
+			var block = new JObject { ["Position"] = new JArray(5, -1, 2) };
+			var root = LegacyBlueprint(block);
+			root["Version"] = "1.4";
+			root["Dimension"] = new JArray(1, 1, 1);
+			var info = new MigrationInfo(originalVersion, new Version(0, 14, 0));
+			new BlueprintMigrationTo1_5().Migrate(root, info);
+			new BlueprintMigrationTo1_6().Migrate(root, info);
+			Check(JToken.DeepEquals(block["Position"], new JArray(0f, 0f, 0f)), "legacy coordinates were not normalized");
+			Check(originalVersion.Minor == 3 ? JToken.DeepEquals(root["Pivot"], new JArray(-5, 1, -2)) : root.Property("Pivot") is null, "migration changed the expected placement mode");
+		}
+	}),
 	("blueprint 1.6 migrates whole-block color to six solid layers", () =>
 	{
 		var painted = LegacyBlock(typeof(StoneBlock), "#10203080");

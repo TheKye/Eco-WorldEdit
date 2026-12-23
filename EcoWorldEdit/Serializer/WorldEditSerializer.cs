@@ -23,6 +23,7 @@ namespace Eco.Mods.WorldEdit.Serializer
 		 * 1.4 - Support for v3.
 		 * 1.5 - Normalized block positions to the clipboard minimum corner.
 		 * 1.6 - Stores paint layers by block face, slot, and pattern name.
+		 *       Supports an optional player-relative Pivot in normalized coordinates.
 		 * */
 		public static string CurrentEcoVersion => Shared.EcoVersion.VersionNumber;
 
