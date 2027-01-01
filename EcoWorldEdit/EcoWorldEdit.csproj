@@ -23,7 +23,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Eco.ReferenceAssemblies" Version="0.14.3.2-beta-release-1136" />
+		<PackageReference Include="Eco.ReferenceAssemblies" Version="0.14.3.3-beta-release-1139" />
 	</ItemGroup>
 
 	<ItemGroup>
