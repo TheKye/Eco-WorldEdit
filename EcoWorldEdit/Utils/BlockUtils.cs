@@ -158,7 +158,6 @@ namespace Eco.Mods.WorldEdit.Utils
 			return int.TryParse(stem.AsSpan(digitStart), out angle) && angle is >= 0 and < 360 && angle % 90 == 0;
 		}
 
-		private static bool IsBlockPositionAligned(Vector3 position, Vector3 blockPosition) =>
-			Vector3.DistanceSquared(position, blockPosition) <= BlockPositionTolerance * BlockPositionTolerance;
+		private static bool IsBlockPositionAligned(Vector3 position, Vector3 blockPosition) => Vector3.DistanceSquared(position, blockPosition) <= BlockPositionTolerance * BlockPositionTolerance;
 	}
 }
