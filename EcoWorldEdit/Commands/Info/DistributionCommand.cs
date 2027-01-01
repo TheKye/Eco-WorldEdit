@@ -9,6 +9,7 @@ using Eco.Mods.WorldEdit.Model.BlockData;
 using Eco.Mods.WorldEdit.Utils.Eco;
 using Eco.Mods.WorldEdit.Utils.Exceptions;
 using Eco.Shared.Math;
+using Eco.Shared.Utils;
 using Eco.World.Blocks;
 
 namespace Eco.Mods.WorldEdit.Commands.Info
@@ -55,26 +56,37 @@ namespace Eco.Mods.WorldEdit.Commands.Info
 			}
 
 			long total = counts.Values.Sum();
+			IEnumerable<(Type Type, string Label, long Count)> rows = counts.Select(pair => (pair.Key, BlockUtils.GetBlockLabel(pair.Key), pair.Value));
+			if (!Detailed)
+			{
+				rows = rows.GroupBy(row => row.Label.StripTags(), StringComparer.Ordinal).Select(group =>
+				{
+					var first = group.First();
+					return (first.Type, first.Label, group.Sum(row => row.Count));
+				});
+			}
+
 			StringBuilder report = new();
 			report.AppendLine("Selection Info").AppendLine($"Region: {selection.min} - {selection.max}");
 			report.AppendLine($"Width: {selection.WidthInc}").AppendLine($"Height: {selection.HeightInc}").AppendLine($"Length: {selection.LengthInc}");
 			report.AppendLine($"Volume: {selection.VolumeInc}").AppendLine($"Empty blocks: {empty}").AppendLine($"Total blocks: {total}").AppendLine();
-			foreach ((Type type, long count) in counts.OrderByDescending(pair => pair.Value))
+			foreach ((Type type, string label, long count) in rows.OrderByDescending(row => row.Count))
 			{
 				double percent = total == 0 ? 0 : count * 100d / total;
-				report.Append(type.Name).Append(": ").Append(count).Append(" (").Append(percent.ToString("0.##")).Append("%)");
+				report.Append(label).Append(": ").Append(count).Append(" (").Append(percent.ToString("0.##")).Append("%)");
 				if (Detailed) report.Append(" [").Append(type.FullName).Append(']');
 				report.AppendLine();
 			}
 
+			string reportText = report.ToString();
 			if (!string.IsNullOrWhiteSpace(OutputFile))
 			{
 				Directory.CreateDirectory(SchematicUtils.GetSchematicDirectory());
 				string safeName = SchematicUtils.SanitizeFileName(OutputFile);
-				File.WriteAllText(Path.Combine(SchematicUtils.GetSchematicDirectory(), safeName + ".txt"), report.ToString());
+				File.WriteAllText(Path.Combine(SchematicUtils.GetSchematicDirectory(), safeName + ".txt"), reportText.StripTags());
 				Logging.Success($"Report saved into file with name <{safeName}.txt>", context.Player);
 			}
-			context.Player.OpenInfoPanel("WorldEdit Blocks Report", report.ToString(), "WorldEditDistr");
+			context.Player.OpenInfoPanel("WorldEdit Blocks Report", reportText, "WorldEditDistr");
 		}
 	}
 }

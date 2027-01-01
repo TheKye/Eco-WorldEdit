@@ -1,10 +1,18 @@
 using System.Collections.Concurrent;
 using System.Numerics;
 using Eco.Gameplay.Blocks;
+using Eco.Gameplay.Items;
+using Eco.Gameplay.Objects;
 using Eco.Gameplay.Plants;
+using Eco.Gameplay.Systems.NewTooltip;
+using Eco.Gameplay.Systems.TextLinks;
+using Eco.Shared.Localization;
 using Eco.Shared.Math;
+using Eco.Simulation;
+using Eco.Simulation.Types;
 using Eco.World;
 using Eco.World.Blocks;
+using EcoBlockUtils = Eco.Gameplay.Utils.BlockUtils;
 
 namespace Eco.Mods.WorldEdit.Utils
 {
@@ -17,6 +25,18 @@ namespace Eco.Mods.WorldEdit.Utils
 		{
 			ArgumentNullException.ThrowIfNull(block);
 			return block is PlantBlock or TreeBlock;
+		}
+
+		public static string GetBlockLabel(Type type)
+		{
+			if (typeof(PlantSpecies).IsAssignableFrom(type) && EcoSim.GetSpecies(type.Name) is { } species)
+				return species.UILink();
+
+			if (typeof(WorldObject).IsAssignableFrom(type) && WorldObjectItem.GetCreatingItemTemplateFromType(type) is { } item)
+				return item.UILink();
+
+			string? label = EcoBlockUtils.GetLookAtTooltip(type)?.ToString();
+			return string.IsNullOrEmpty(label) ? Localizer.DoStr(type.Name).ToString() : label;
 		}
 
 		public static bool TryGetBlockPosition(Vector3 position, out Vector3i blockPosition)

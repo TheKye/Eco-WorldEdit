@@ -6,6 +6,11 @@
 
 - Bring back v2 command logic of `rotate` and `paste`. `anchor` command breaks the link to player postion and use visual selection position for precise placement. `cut` and `copy` store pivot to player position separately. Blueprints store pivot separately, v2 blueprints supported with migration.
 
+### Fixed
+
+- Restored Eco icons and localized names for blocks, plants, and world objects in `distr` and `binfo`. Text exports include the names as plain text.
+- `distr brief` groups entries by their display name. `distr detail` lists each type separately and includes its fully qualified name.
+
 ## [3.0.6] - 2026-12-21
 
 ### Added

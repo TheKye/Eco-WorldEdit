@@ -7,6 +7,7 @@ using Eco.Mods.WorldEdit.Model.BlockData;
 using Eco.Mods.WorldEdit.Serializer;
 using Eco.Mods.WorldEdit.Utils.Exceptions;
 using Eco.Shared.Math;
+using Eco.Shared.Utils;
 using Eco.World.Blocks;
 
 namespace Eco.Mods.WorldEdit.Commands.Info
@@ -48,17 +49,18 @@ namespace Eco.Mods.WorldEdit.Commands.Info
 				foreach ((Type type, long count) in counts.OrderByDescending(pair => pair.Value))
 				{
 					double percent = total == 0 ? 0 : count * 100d / total;
-					report.Append(type.Name).Append(": ").Append(count).Append(" (").Append(percent.ToString("0.##")).AppendLine("%)");
+					report.Append(BlockUtils.GetBlockLabel(type)).Append(": ").Append(count).Append(" (").Append(percent.ToString("0.##")).AppendLine("%)");
 				}
 
+				string reportText = report.ToString();
 				if (!string.IsNullOrWhiteSpace(outFileName))
 				{
 					Directory.CreateDirectory(SchematicUtils.GetSchematicDirectory());
 					string safeName = SchematicUtils.SanitizeFileName(outFileName);
-					File.WriteAllText(Path.Combine(SchematicUtils.GetSchematicDirectory(), safeName + ".txt"), report.ToString());
+					File.WriteAllText(Path.Combine(SchematicUtils.GetSchematicDirectory(), safeName + ".txt"), reportText.StripTags());
 					Logging.Success($"Report saved into file with name <{safeName}.txt>", user.Player);
 				}
-				user.Player.OpenInfoPanel("WorldEdit Blueprint Report", report.ToString(), "WorldEditBInfo");
+				user.Player.OpenInfoPanel("WorldEdit Blueprint Report", reportText, "WorldEditBInfo");
 			}
 			catch (WorldEditCommandException exception) { Logging.ErrorLocStr(exception.Message, user.Player); }
 			catch (Exception exception) { Logging.Exception(exception, user.Player); }
