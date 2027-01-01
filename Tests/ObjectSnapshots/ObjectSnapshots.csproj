@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.cs" Link="Production/BlockManager.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.Batch.cs" Link="Production/BlockManager.Batch.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.Capture.cs" Link="Production/BlockManager.Capture.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockManager.Restore.cs" Link="Production/BlockManager.Restore.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/WorldObjectPositionIndex.cs" Link="Production/WorldObjectPositionIndex.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockCaptureContext.cs" Link="Production/BlockCaptureContext.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Managers/BlockRestoreContext.cs" Link="Production/BlockRestoreContext.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Commands/CommandChangeSet.cs" Link="Production/CommandChangeSet.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Clipboard.cs" Link="Production/Clipboard.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Transformers/BlockTransformer.cs" Link="Production/BlockTransformer.cs" />
+    <Compile Include="../../EcoWorldEdit/Core/Transformers/ClipboardTransformer.cs" Link="Production/ClipboardTransformer.cs" />
+    <Compile Include="../../EcoWorldEdit/Model/EcoBlueprint.cs" Link="Production/EcoBlueprint.cs" />
+    <Compile Include="../../EcoWorldEdit/Model/EcoBlueprintInfo.cs" Link="Production/EcoBlueprintInfo.cs" />
+    <Compile Include="../../EcoWorldEdit/Model/WorldEditBlock.cs" Link="Production/WorldEditBlock.cs" />
+    <Compile Include="../../EcoWorldEdit/Model/BlockPaintLayer.cs" Link="Production/BlockPaintLayer.cs" />
+    <Compile Include="../../EcoWorldEdit/Utils/Eco/BlockPaint.cs" Link="Production/BlockPaint.cs" />
+    <Compile Include="../../EcoWorldEdit/Utils/Exceptions/WorldEditCommandException.cs" Link="Production/WorldEditCommandException.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/BlueprintMigrationJson.cs" Link="Production/BlueprintMigrationJson.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Converters/JsonVector3iConverter.cs" Link="Production/JsonVector3iConverter.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/BlueprintMigrationTo1_5.cs" Link="Production/BlueprintMigrationTo1_5.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/BlueprintMigrationTo1_6.cs" Link="Production/BlueprintMigrationTo1_6.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/BlueprintRoadMarkingMigration.cs" Link="Production/BlueprintRoadMarkingMigration.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/IBlueprintMigration.cs" Link="Production/IBlueprintMigration.cs" />
+    <Compile Include="../../EcoWorldEdit/Serializer/Migrations/MigrationInfo.cs" Link="Production/MigrationInfo.cs" />
+  </ItemGroup>
+</Project>

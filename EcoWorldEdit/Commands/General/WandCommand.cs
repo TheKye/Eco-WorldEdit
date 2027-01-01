@@ -1,0 +1,29 @@
+using Eco.Gameplay.Players;
+using Eco.Gameplay.Systems.Messaging.Chat.Commands;
+
+namespace Eco.Mods.WorldEdit.Commands.General
+{
+	[ChatCommandHandler]
+	internal sealed class WandCommand
+	{
+		[ChatSubCommand(nameof(WorldEditCommand.WorldEdit), helpText: "Adds a WorldEdit wand to your inventory.", shortCut: "wand", level: ChatAuthorizationLevel.Admin)]
+		public static void Wand(User user)
+		{
+			try
+			{
+				user.Inventory.AddItems(WandToolItem.GetWandItemStack());
+			}
+			catch (Exception e) { Logging.Exception(e, user.Player); }
+		}
+
+		[ChatSubCommand(nameof(WorldEditCommand.WorldEdit), helpText: "Removes a WorldEdit wand from your inventory.", shortCut: "rmwand", level: ChatAuthorizationLevel.Admin)]
+		public static void RmWand(User user)
+		{
+			try
+			{
+				user.Inventory.TryRemoveItems(WandToolItem.GetWandItemStack());
+			}
+			catch (Exception e) { Logging.Exception(e, user.Player); }
+		}
+	}
+}
